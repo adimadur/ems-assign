@@ -1,9 +1,11 @@
 import { Request, Response } from 'express';
-import { PrismaClient, Role } from '@prisma/client';
+import { Role } from '@prisma/client';
 import bcrypt from 'bcrypt';
 import { prisma } from '../utils/prisma.js';
 
-// const prisma = new PrismaClient();
+const getSingleQueryValue = (value: unknown): string | undefined => {
+  return typeof value === 'string' ? value : undefined;
+};
 
 // 1. CREATE EMPLOYEE
 export const createEmployee = async (req: Request, res: Response) => {
@@ -35,10 +37,17 @@ export const createEmployee = async (req: Request, res: Response) => {
 // 2. GET ALL EMPLOYEES (Search, Filter, Paginate)
 export const getEmployees = async (req: Request, res: Response) => {
   try {
-    const { search, department, role, status, sortBy = 'name', order = 'asc', page = '1', limit = '10' } = req.query;
+    const search = getSingleQueryValue(req.query.search);
+    const department = getSingleQueryValue(req.query.department);
+    const role = getSingleQueryValue(req.query.role);
+    const status = getSingleQueryValue(req.query.status);
+    const sortBy = getSingleQueryValue(req.query.sortBy) || 'name';
+    const order = getSingleQueryValue(req.query.order) || 'asc';
+    const page = getSingleQueryValue(req.query.page) || '1';
+    const limit = getSingleQueryValue(req.query.limit) || '10';
 
-    const pageNum = Math.max(1, parseInt(page as string) || 1);
-    const limitNum = Math.max(1, parseInt(limit as string) || 10);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.max(1, parseInt(limit, 10) || 10);
     const skip = (pageNum - 1) * limitNum;
 
     // Strict Query Constraints
@@ -47,11 +56,11 @@ export const getEmployees = async (req: Request, res: Response) => {
 
     if (search) {
       whereClause.OR = [
-        { name: { contains: search as string, mode: 'insensitive' } },
-        { email: { contains: search as string, mode: 'insensitive' } }
+        { name: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } }
       ];
     }
-    if (department) whereClause.department = department as string;
+    if (department) whereClause.department = department;
     if (role) whereClause.role = role as any;
     if (status) whereClause.status = status as any;
 
@@ -91,8 +100,12 @@ export const getEmployees = async (req: Request, res: Response) => {
 // 3. GET SINGLE EMPLOYEE
 export const getEmployeeById = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = typeof req.params.id === 'string' ? req.params.id : undefined;
     const currentUser = req.user!;
+
+    if (!id) {
+      return res.status(400).json({ error: 'Employee ID is required' });
+    }
 
     // Regular employees can only inspect their own full record
     if (currentUser.role === Role.EMPLOYEE && currentUser.id !== id) {
@@ -123,9 +136,13 @@ export const getEmployeeById = async (req: Request, res: Response) => {
 // 4. UPDATE EMPLOYEE (Soft RBAC boundaries apply)
 export const updateEmployee = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = typeof req.params.id === 'string' ? req.params.id : undefined;
     const currentUser = req.user!;
     const updates = req.body;
+
+    if (!id) {
+      return res.status(400).json({ error: 'Employee ID is required' });
+    }
 
     // Validation Guard: Employee can only edit limited details on their own profile
     if (currentUser.role === Role.EMPLOYEE) {
@@ -164,7 +181,11 @@ export const updateEmployee = async (req: Request, res: Response) => {
 // 5. SOFT DELETE EMPLOYEE (Strictly Super Admin allowed via Router access rules)
 export const deleteEmployee = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = typeof req.params.id === 'string' ? req.params.id : undefined;
+
+    if (!id) {
+      return res.status(400).json({ error: 'Employee ID is required' });
+    }
 
     const target = await prisma.employee.findUnique({ where: { id, isDeleted: false } });
     if (!target) return res.status(404).json({ error: 'Employee record does not exist' });

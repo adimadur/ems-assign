@@ -13,7 +13,7 @@ export const checkCircularReporting = async (employeeId: string, proposedManager
   let currentManagerId: string | null = proposedManagerId;
 
   while (currentManagerId) {
-    const manager = await prisma.employee.findUnique({
+    const manager: { managerId: string | null } | null = await prisma.employee.findUnique({
       where: { id: currentManagerId },
       select: { managerId: true }
     });
@@ -37,8 +37,17 @@ export const buildOrganizationTree = async () => {
     select: { id: true, name: true, designation: true, managerId: true, profileImage: true }
   });
 
-  const employeeMap = new Map();
-  const roots: any[] = [];
+  type EmployeeNode = {
+    id: string;
+    name: string;
+    designation: string;
+    managerId: string | null;
+    profileImage: string | null;
+    reportees: EmployeeNode[];
+  };
+
+  const employeeMap = new Map<string, EmployeeNode>();
+  const roots: EmployeeNode[] = [];
 
   // Initialize map
   allEmployees.forEach(emp => {
@@ -47,11 +56,23 @@ export const buildOrganizationTree = async () => {
 
   // Build Tree
   allEmployees.forEach(emp => {
-    if (emp.managerId && employeeMap.has(emp.managerId)) {
-      employeeMap.get(emp.managerId).reportees.push(employeeMap.get(emp.id));
-    } else {
-      // Top-level entries (managerId: null) 
-      roots.push(employeeMap.get(emp.id)); 
+    const currentEmployee = employeeMap.get(emp.id);
+
+    if (!currentEmployee) {
+      return;
+    }
+
+    if (emp.managerId) {
+      const managerNode = employeeMap.get(emp.managerId);
+      if (managerNode) {
+        managerNode.reportees.push(currentEmployee);
+        return;
+      }
+    }
+
+    {
+      // Top-level entries (managerId: null or manager absent)
+      roots.push(currentEmployee);
     }
   });
 

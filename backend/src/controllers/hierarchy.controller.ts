@@ -3,12 +3,18 @@ import { Request, Response } from 'express';
 import { checkCircularReporting, buildOrganizationTree } from '../services/hierarchy.service.js';
 import { prisma } from '../utils/prisma.js';
 
-// const prisma = new PrismaClient();
+const getSingleParamValue = (value: unknown): string | undefined => {
+  return typeof value === 'string' ? value : undefined;
+};
 
 export const updateManager = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
-    const { managerId } = req.body;
+    const id = getSingleParamValue(req.params.id);
+    const managerId = typeof req.body.managerId === 'string' ? req.body.managerId : undefined;
+
+    if (!id) {
+      return res.status(400).json({ error: 'Employee ID is required' });
+    }
 
     if (!managerId) {
       return res.status(400).json({ error: 'Manager ID is required' });
@@ -41,7 +47,11 @@ export const getOrganizationTree = async (_req: Request, res: Response) => {
 
 export const getDirectReports = async (req: Request, res: Response) => {
   try {
-    const { id } = req.params;
+    const id = getSingleParamValue(req.params.id);
+
+    if (!id) {
+      return res.status(400).json({ error: 'Employee ID is required' });
+    }
     
     const reportees = await prisma.employee.findMany({
       where: { managerId: id, isDeleted: false },
