@@ -18,7 +18,7 @@ app.use(cors({
   origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
     const allowedOrigins = [
       'http://localhost:5173',
-      'https://ems-projecr-seven.vercel.app'
+      'https://ems-assign.vercel.app/'
     ];
 
     // 1. Allow local development & hardcoded production domains
